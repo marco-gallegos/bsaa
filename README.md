@@ -21,8 +21,23 @@ unhandled situations in the classroom.
    over the school year).
 4. Reduce repetitive administrative work such as handwritten-notebook attendance handling.
 
-The primary stakeholder/user is a public-school teacher. She has **many contacts who are also basic-school teachers**, which can serve as pilot users,
-feedback sources, and golden-case contributors.
+The primary stakeholder/user is the project owner's wife — the teacher (primary stakeholder/user). She has **many contacts who are also basic-school teachers**, which can serve as pilot users, feedback sources, and golden-case contributors.
+
+## The impact — how protocol updates propagate today
+
+The current flow of a new protocol version is highly bureaucratic and effectively a **1-to-1 notice**:
+
+1. **SEP** (Secretaría de Educación Pública) emits a new version.
+2. The **Secretario de Educación** informs mid-level management.
+3. Management informs **school directors**.
+4. Directors inform **every teacher** at the school.
+
+An update can take ~**3 weeks** just to make schools aware. Teachers then have to read it — and **no one
+ensures they actually absorbed the change**. In general, **no one knows if a teacher is aware of all
+their protocols**.
+
+This is exactly why the agent matters: teachers answer from an outdated mental model of the manual, and
+unhandled situations pile up.
 
 ## How this matches the project requirements
 
@@ -42,6 +57,12 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 
 Optional features identified as strong fits: long-term memory with consolidation (bitácora),
 CI on GitHub Actions.
+
+## Gemini Review
+
+- **Strong domain–requirements fit:** Solves a real problem (SEP protocol version drift and unhandled classroom situations) for a well-defined user (basic-school teachers), with a natural justification for an agent over a fixed flow (dynamic retrieval across versioned manuals, longitudinal *bitácora* lookup, and approval-gated incident/logbook writes).
+- **Bootcamp alignment:** Maps cleanly to RAG with citations, LangGraph + HITL checkpointing, idempotent write tools, and the optional **long-term memory with consolidation** distinction feature via the *bitácora*.
+- **Key focus areas for v1:** Keep scope bounded (defer attendance/OCR), design explicit document versioning (`is_active` / effective date metadata), enforce synthetic/anonymized data for minor/PII safety in a public repo, and pin Python `>=3.12,<3.14` for smooth dependency and Docker builds.
 
 ## Documentation
 
