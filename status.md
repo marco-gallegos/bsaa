@@ -1,0 +1,61 @@
+# BSAA — Project Status
+
+> Living status doc for follow-up. Last updated: **2026-11-26**.
+
+## Current phase
+
+**Idea validation → SDD writing → planning.** No implementation yet.
+
+## What we are solving
+
+Basic-school teachers in Mexico's public education system must apply protocols from extensive internal
+operational manuals ("manuales operativos") that update randomly n times per year — nobody knows the
+latest version, causing unhandled situations.
+
+Agent mission:
+1. Answer protocol questions from internal docs, with citations, version-aware (RAG).
+2. Record warning incidents (harm to child, illegal situations, teacher misconduct) w/ approval + escalation.
+3. Maintain bitácora / long-term memory (longitudinal tracking of evolving conflicts).
+4. Support repetitive attendance handling.
+
+## Docs in repo
+
+- `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md` — text version of requirements PDF.
+- `docs/SDD.md` — Software Design Document (draft).
+- `README.md` — what we solve + requirements alignment.
+
+## Requirements alignment (bootcamp mandatory)
+
+| Area | Status |
+|---|---|
+| Problem & design | ✅ Strong |
+| Knowledge (RAG + citations) | ✅ Aligned; versioning gap |
+| Core LLM / Orchestration / Eval / Reliability / Production / Engineering | ❌ Not started |
+
+Optional fits: long-term memory w/ consolidation, CI.
+
+## Candidate tool plan (MVP)
+
+1. `consultar_protocolo` — read-only RAG tool (citations + version).
+2. `registrar_incidente` — write, idempotent, approval-gated.
+3. `registrar_bitacora` — write, idempotent, approval-gated.
+4. Later: `registrar_asistencia`.
+
+## Stakeholder
+
+- **Primary:** the project owner's wife — a public-school teacher (the main user).
+- She has **many contacts who are also basic-school teachers** — potential pilot users, feedback
+  source, and golden-case testers.
+
+## Next steps
+
+1. Draft first 10 golden cases.
+2. Draft Pydantic tool contracts.
+3. Start LLM client skeleton.
+
+## Open questions
+
+- Doc versioning strategy (core problem).
+- Refusal / escalation policy.
+- Incident severity taxonomy.
+- Handwriting OCR for attendance.

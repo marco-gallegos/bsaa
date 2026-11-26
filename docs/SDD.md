@@ -18,7 +18,8 @@ Teachers in Mexican public schools must follow internal operational manuals ("ma
 that are extensive and updated randomly several times per year. The latest version is effectively
 unknown to most teachers and school directors, leading to unhandled situations.
 
-The primary user is the project owner (the agent's builder), a public-school teacher. The agent must:
+The primary user is a public-school teacher. She has
+many contacts who are also basic-school teachers, useful as pilot users / evaluators. The agent must:
 
 1. Answer protocol questions from a large document set, with citations and version awareness.
 2. Record warning incidents (harm to a child, illegal situations, teacher misconduct) via a flow that

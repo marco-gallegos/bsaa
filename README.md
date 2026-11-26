@@ -21,7 +21,8 @@ unhandled situations in the classroom.
    over the school year).
 4. Reduce repetitive administrative work such as handwritten-notebook attendance handling.
 
-The primary stakeholder/user is the project owner (the agent's builder): a public-school teacher.
+The primary stakeholder/user is a public-school teacher. She has **many contacts who are also basic-school teachers**, which can serve as pilot users,
+feedback sources, and golden-case contributors.
 
 ## How this matches the project requirements
 
