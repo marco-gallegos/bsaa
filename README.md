@@ -2,7 +2,7 @@
 
 Final project of the **Bootcamp AI Engineer con Python — 2ª Edición** (lineamientos: Agentes de IA en Producción).
 
-> **Fun fact:** "BSAA" echoes the **BSAA** (Bioscience Research and Development Agency) from the *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School Assistant AI**.
+> **Fun fact:** "BSAA" echoes the **BSAA** (Bioterrorism Security Assessment Alliance) from the *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School Assistant AI**.
 
 ## What we are solving
 
