@@ -7,7 +7,8 @@ Producción).
 > *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School
 > Assistant AI**.
 
-**Status:** pre-implementation. Design (SDD v0.2) is being reviewed; no code yet.
+**Status:** pre-implementation. Design (SDD v0.2) is being reviewed; no product code yet (uv
+scaffold only).
 **Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
 ## 1. Problem and user
@@ -127,8 +128,10 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 | Production (`/health`, Dockerfile, protected public URL, approval) | Planned for Phase 4 | ❌ Not started |
 | Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
 
-Optional features chosen for distinction: long-term memory with consolidation (bitácora), CI on
-GitHub Actions, and — only if a golden metric proves it — the A′ verifier or the B team.
+Optional features chosen for distinction: long-term memory with consolidation (bitácora) and CI on
+GitHub Actions — two optionals, at least one beyond the video/web UI. Multi-agent (config B) is the
+only architecture optional, and it counts only if a golden *quality* metric improves over one agent.
+The A′ verifier is design work, not an optional feature.
 
 ## 6. Since the last review (class 12, 2026-11-27)
 
@@ -156,8 +159,9 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 **Open questions:** versioning strategy, refusal/escalation boundaries, incident severity taxonomy,
 handwriting OCR feasibility.
 
-**Reviewer note:** installation instructions are intentionally absent until Phase 0 — there is no code
-to run yet. A `.env.example` and a reproducible 10-minute setup will ship with the first skeleton.
+**Reviewer note:** installation instructions are intentionally absent until Phase 0 — there is no
+application code to run yet. A `.env.example` and a reproducible 10-minute setup will ship with the
+first skeleton.
 
 ## 8. External review notes (v0)
 

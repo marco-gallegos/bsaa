@@ -8,3 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Secrets — never commit real keys
+.env
+.env.*
+!.env.example
+
+# Local state and generated artifacts
+*.db
+*.sqlite3
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

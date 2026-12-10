@@ -4,7 +4,7 @@
 
 ## Current phase
 
-**Design review (SDD v0.2) → Phase 0 implementation.** No code yet.
+**Design review (SDD v0.2) → Phase 0 implementation.** No product code yet (uv scaffold only).
 
 Agent design settled: **config A** (one LangGraph agent, 3 tools, approval-gated writes) is the MVP;
 version verifier (A′) and supervisor team (B) are documented upgrades with golden-gated adoption
@@ -25,8 +25,10 @@ Agent mission:
 ## Docs in repo
 
 - `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md` — text version of requirements PDF.
-- `docs/SDD.md` — Software Design Document (draft).
+- `docs/SDD.md` — Software Design Document v0.2 (draft).
 - `README.md` — what we solve + requirements alignment.
+- `Guia-de-Intervencion-para-Situaciones-de-Emergencia-Crisis.pdf` — candidate corpus document (276 pp.;
+  source/licensing to be decided before it is used for RAG).
 
 ## Requirements alignment (bootcamp mandatory)
 
@@ -56,9 +58,11 @@ Optional fits: long-term memory w/ consolidation, CI.
 
 ## Next steps
 
-1. Draft first 10 golden cases.
-2. Draft Pydantic tool contracts.
-3. Start LLM client skeleton.
+1. Write the first 10 golden cases.
+2. Define the corpus and its versioning model (the core unsolved problem).
+3. Draft Pydantic tool contracts and the LLM client skeleton.
+4. Deploy the `/health` skeleton early, so account/Docker/platform issues surface while classes are
+   still running.
 
 ## Open questions
 

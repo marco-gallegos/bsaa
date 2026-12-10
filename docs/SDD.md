@@ -1,8 +1,9 @@
 # Software Design Document (SDD) — Basic School Assistant AI Agent
 
 - **Project:** BSAA (Basic School Assistant AI)
-- **Document type:** Software Design Document (initial draft)
-- **Date:** 2026-11-26 · **Last updated:** 2026-12-09
+- **Document type:** Software Design Document (draft)
+- **Version:** v0.2
+- **Date:** 2026-11-26 · **Last updated:** 2026-12-10
 - **Source requirements:** `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`
 - **Status:** Draft — actively being written alongside validation
 
@@ -45,8 +46,8 @@ many contacts who are also basic-school teachers, useful as pilot users / evalua
 
 ### 4.1 Knowledge layer
 - Ingest internal docs into versioned corpus (source, section, version/date).
-- RAG with citations to source; retrieval strategy (vector vs hybrid) chosen later via golden-backed
-  comparison.
+- RAG with citations to source; retrieval strategy (vector vs hybrid + rerank) chosen later via
+  golden-backed comparison.
 
 ### 4.2 Agent + tools
 
@@ -76,8 +77,8 @@ solo agente"* — quality, not cost (latency and cost explicitly do not count as
 | 1. Single call | one prompt, one answer | — |
 | 2. Fixed pipeline | retrieve → answer, no decisions | covers the protocol-question path alone |
 | 3. Router | one classifier pass to pick a source | post-MVP (source router is an optional feature) |
-| 4. Bounded tool loop | model chooses a tool and when to stop, under a budget | **MVP** |
-| 5. Agent (graph) | level 4 wrapped in durable state, checkpointing and pause/resume | **MVP** (the graph is a mandatory requirement) |
+| 4. Bounded tool loop | model chooses a tool and when to stop, under a budget | **MVP** — the loop itself |
+| 5. Agent (graph) | level 4 wrapped in durable state, checkpointing and pause/resume | **MVP** — the harness around the loop (the graph is a mandatory requirement) |
 
 A protocol question on a fresh, known corpus is level 2 — that is the part that reads as "solo un RAG",
 and if BSAA only answered questions it would be enough. BSAA is not that product: it must record
@@ -183,3 +184,5 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
 - 2026-11-26: SDD draft created from validated idea; requirements text copied into repo.
 - 2026-12-09: Added §4.3 (agent design decision: tool call vs single agent vs team, configurations
   A/A′/B), expanded §4.2 tool table and §4.4 orchestration rules; MVP fixed as config A.
+- 2026-12-10: v0.2 consistency pass — unified retrieval wording (vector vs hybrid + rerank),
+  clarified that level 4 is the loop and level 5 is the harness around it.
