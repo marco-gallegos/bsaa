@@ -59,7 +59,8 @@ MVP tool surface: three tools with Pydantic contracts (lineamientos: ≥3 tools,
 | `registrar_incidente` | write | per teacher | creates an incident record; approval-gated; idempotent |
 | `registrar_bitacora` | write | per teacher | appends a logbook entry; approval-gated; idempotent |
 
-- `user_id` is injected server-side from the authenticated session, never from LLM arguments.
+- `user_id` comes from the interface, never from LLM arguments: the API maps the token to a teacher;
+  the CLI takes it from local config (`BSAA_USER_ID`).
 - Idempotency key: `(user_id, idempotency_key)`.
 - `registrar_asistencia` (attendance) stays out of the MVP.
 
@@ -113,7 +114,7 @@ pause/resume.
 | Config | What it is | Metrics | Status |
 |---|---|---|---|
 | **0** | RAG only: one-shot retrieve → answer, no graph | exactitud, citation correctness | baseline for the retrieval slice only; rejected as a deliverable (fails *Orquestación*) |
-| **A** | Graph, one agent, the three tools in §4.2 | exactitud, citation correctness, tool-hit, p50/p95, USD per conversation | **MVP** |
+| **A** | Graph, one agent, the three tools in §4.2, CLI + HTTP API | exactitud, citation correctness, tool-hit, p50/p95, USD per conversation | **MVP — this project's scope and the certification deliverable** |
 | **A′** | A + a verification step that checks document vigencia and answer grounding | exactitud on the version-drift slice, added cost per answer | post-MVP upgrade (first candidate) |
 | **B** | Supervisor + read-only specialist + write specialist | exactitud (quality only; cost reported as data, never as justification) | post-MVP upgrade, documented not built |
 
@@ -145,6 +146,22 @@ upgrade paths with explicit adoption criteria:
 - Checkpoint the decision **before** the action, and perform no side effect before `interrupt()`.
 - Max steps, stop reason, and timeouts per run.
 
+#### 4.4.1 Interfaces — CLI first, API last
+
+Two thin adapters over one core; neither holds business logic. The graph, tools, approval gate and
+audit log live in an interface-agnostic service layer (`run_turn`, `resume`, `approve`), so both
+surfaces behave identically and cannot drift.
+
+- **CLI (`bsaa`)** — the primary interface during development and the review surface:
+  `bsaa run "..."`, `bsaa resume <thread>`, `bsaa approve <thread>`, `bsaa list-pending`,
+  `bsaa eval`. The two commands the rubric asks to demonstrate (*resume* and *approve*) are CLI
+  commands, and a reviewer can exercise them on a clean machine without Docker.
+- **HTTP API (FastAPI)** — the production interface: `/health`, one endpoint per turn, approval and
+  resume endpoints, protected by a token (mapped server-side to `user_id`) plus a rate limit. It
+  ships as the **final slice of A**, since deployment is mandatory for certification.
+- Both share the SQLite checkpointer, so a run started in the CLI can be approved from the API and
+  vice versa; the approval is recorded against the same `thread_id` and audit log.
+
 ### 4.5 Memory
 - Bitácora → long-term memory with consolidation (optional feature).
 
@@ -159,18 +176,21 @@ engineering/documentation.
 
 ## 6. Architecture (target)
 
-Teacher/API client → LangGraph agent → RAG (retrieval+answer) + tools (writes w/ approval) →
-long-term memory/bitácora. Deployed via API + Dockerfile + `/health`, protected usage.
+CLI (dev) / FastAPI (prod) → interface-agnostic core → LangGraph graph → RAG (retrieval+answer) +
+tools (writes w/ approval) → SQLite checkpoints, versioned corpus, bitácora store. Deployed via API +
+Dockerfile + `/health`, protected usage.
 
 ## 7. Development path (follow-up plan)
 
 Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-01-29):
 
-1. **Phase 0 — Foundation:** repo setup, docs/ requirements capture, SDD, LLM client skeleton.
+1. **Phase 0 — Foundation:** repo setup, docs/ requirements capture, SDD, LLM client skeleton,
+   CLI skeleton (`bsaa run|resume|approve`).
 2. **Phase 1 — Knowledge:** versioned corpus + RAG + citations.
 3. **Phase 2 — Agent:** tools + LangGraph orchestration + approval.
 4. **Phase 3 — Evaluation & reliability:** golden cases, tests, metrics, failure analysis.
-5. **Phase 4 — Production & docs:** deploy, README, cost/latency.
+5. **Phase 4 — Production & docs:** FastAPI wrapper (final slice of A), Docker, `/health`, deploy,
+   README, cost/latency.
 
 ## 8. Risks and open questions
 
@@ -185,4 +205,5 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
 - 2026-12-09: Added §4.3 (agent design decision: tool call vs single agent vs team, configurations
   A/A′/B), expanded §4.2 tool table and §4.4 orchestration rules; MVP fixed as config A.
 - 2026-12-10: v0.2 consistency pass — unified retrieval wording (vector vs hybrid + rerank),
-  clarified that level 4 is the loop and level 5 is the harness around it.
+  clarified that level 4 is the loop and level 5 is the harness around it. Added §4.4.1 (CLI first,
+  API last); config A now labeled as this project's scope and the certification deliverable.

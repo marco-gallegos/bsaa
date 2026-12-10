@@ -1,10 +1,13 @@
 # BSAA — Project Status
 
-> Living status doc for follow-up. Last updated: **2026-12-09**.
+> Living status doc for follow-up. Last updated: **2026-12-10**.
 
 ## Current phase
 
 **Design review (SDD v0.2) → Phase 0 implementation.** No product code yet (uv scaffold only).
+
+Interfaces: the `bsaa` CLI is the development and review surface; FastAPI + `/health` + protected
+public URL is the final slice of **A** (this project's scope and the certification deliverable).
 
 Agent design settled: **config A** (one LangGraph agent, 3 tools, approval-gated writes) is the MVP;
 version verifier (A′) and supervisor team (B) are documented upgrades with golden-gated adoption
@@ -60,7 +63,8 @@ Optional fits: long-term memory w/ consolidation, CI.
 
 1. Write the first 10 golden cases.
 2. Define the corpus and its versioning model (the core unsolved problem).
-3. Draft Pydantic tool contracts and the LLM client skeleton.
+3. Draft Pydantic tool contracts, the LLM client skeleton, and the CLI skeleton
+   (`bsaa run|resume|approve`).
 4. Deploy the `/health` skeleton early, so account/Docker/platform issues surface while classes are
    still running.
 

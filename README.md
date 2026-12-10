@@ -63,13 +63,17 @@ is in [`docs/SDD.md` §4.3](docs/SDD.md#43-agent-design-decision--one-agent-not-
 
 ## 3. MVP architecture
 
+Two interfaces, one core: a **CLI for development** and the **HTTP API for production**. Both are thin
+adapters over the same graph, so they cannot drift apart.
+
 ```
-Teacher (web / API client)
-        │
-        ▼
-FastAPI  ── authenticated session ──> user_id injected server-side
-        │
-        ▼
+Development (primary)                  Production (delivery)
+  bsaa CLI                               FastAPI  /health · protected URL
+      │                                      │  authenticated session → user_id (server-side)
+      └──────────────────┬───────────────────┘
+                         ▼
+       Agent core (interface-agnostic): run_turn · resume · approve
+                         ▼
 LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thread_id per teacher)
                        │        │
                        │        ├─ consultar_protocolo   read-only · shared corpus · citation + version
@@ -80,6 +84,14 @@ LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thre
         Versioned corpus: manuales operativos (source, section, version/date)
 ```
 
+- **CLI (`bsaa`)** — primary interface during development and the review surface: `bsaa run`,
+  `bsaa resume`, `bsaa approve`, `bsaa list-pending`, `bsaa eval`. The rubric's two demo commands
+  (*resume* and *approve*) are CLI commands, so a reviewer can exercise them on a clean machine
+  without Docker.
+- **FastAPI + `/health` + protected URL** — production interface, shipped as the **final slice of A**
+  (deployment is mandatory for certification). Same core, same checkpointer: a run started in the CLI
+  can be approved from the API and vice versa.
+
 **Tools (Pydantic contracts, ≥3 with ≥1 idempotent write):**
 
 | Tool | Access | Scope | Notes |
@@ -88,15 +100,16 @@ LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thre
 | `registrar_incidente` | write | per teacher | approval-gated, idempotent `(user_id, idempotency_key)` |
 | `registrar_bitacora` | write | per teacher | approval-gated, idempotent |
 
-`user_id` always comes from the authenticated session, never from LLM arguments. `thread_id` isolates
-checkpoints; it is **not** an authorization boundary — the tool layer is.
+`user_id` comes from the interface, never from LLM arguments: the API maps the token to a teacher, the
+CLI takes it from local config (`BSAA_USER_ID`). `thread_id` isolates checkpoints; it is **not** an
+authorization boundary — the tool layer is.
 
 ## 4. Design configurations
 
 | Config | What it is | Status |
 |---|---|---|
 | **0** | RAG only: one-shot retrieve → answer, no graph | baseline only; rejected as a deliverable (fails *Orquestación*) |
-| **A** | Graph, one agent, three tools | **MVP** |
+| **A** | Graph, one agent, three tools, CLI + production API | **MVP — this project's scope and the certification deliverable** |
 | **A′** | A + verification step (document vigencia + answer grounding) | real-world upgrade, first candidate |
 | **B** | Supervisor + read-only specialist + write specialist | real-world upgrade, documented not built |
 
@@ -125,7 +138,7 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 | Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
 | Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden format + metrics + configs defined; 30+ cases pending | 🟡 Planned |
 | Reliability (≥20 offline tests, fake provider, injection tests, p50/p95 ≥90 samples) | Planned for Phase 3 | ❌ Not started |
-| Production (`/health`, Dockerfile, protected public URL, approval) | Planned for Phase 4 | ❌ Not started |
+| Production (`/health`, Dockerfile, protected public URL, approval) | Final slice of A: FastAPI wrapper over the same core | ❌ Not started |
 | Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
 
 Optional features chosen for distinction: long-term memory with consolidation (bitácora) and CI on
@@ -151,10 +164,11 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 **Phase:** design review → implementation (Phase 0/1).
 
 1. Write the first 10 golden cases (30+ for the eval set; ≥10 needing a tool, ≥5 out of scope).
-2. Draft the Pydantic tool contracts and the LLM client skeleton.
-3. Deploy a `/health` skeleton early, so account/Docker/platform problems surface while classes are
+2. Decide the document versioning strategy (the core unsolved problem) — it gates the corpus shape.
+3. Draft the Pydantic tool contracts, the LLM client skeleton, and the **CLI skeleton**
+   (`bsaa run|resume|approve`).
+4. Deploy a `/health` skeleton early, so account/Docker/platform problems surface while classes are
    still running.
-4. Decide the document versioning strategy (the core unsolved problem).
 
 **Open questions:** versioning strategy, refusal/escalation boundaries, incident severity taxonomy,
 handwriting OCR feasibility.
