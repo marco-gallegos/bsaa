@@ -136,7 +136,7 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 | Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 3 tools (§3), budget + stop reason in the graph | 🟡 Designed |
 | Knowledge (RAG + citations, strategy chosen with a golden number) | Versioned corpus; vector vs hybrid+rerank decided by golden | 🟡 Aligned, versioning gap |
 | Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
-| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden format + metrics + configs defined; 30+ cases pending | 🟡 Planned |
+| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 12 tool, 5 out-of-scope); metrics and configs defined; harness pending | 🟡 In progress |
 | Reliability (≥20 offline tests, fake provider, injection tests, p50/p95 ≥90 samples) | Planned for Phase 3 | ❌ Not started |
 | Production (`/health`, Dockerfile, protected public URL, approval) | Final slice of A: FastAPI wrapper over the same core | ❌ Not started |
 | Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
@@ -163,7 +163,8 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 
 **Phase:** design review → implementation (Phase 0/1).
 
-1. Write the first 10 golden cases (30+ for the eval set; ≥10 needing a tool, ≥5 out of scope).
+1. Golden v1 is written in `data/golden/` (30 cases). Next: build the eval harness and the offline
+   table regeneration.
 2. Decide the document versioning strategy (the core unsolved problem) — it gates the corpus shape.
 3. Draft the Pydantic tool contracts, the LLM client skeleton, and the **CLI skeleton**
    (`bsaa run|resume|approve`).
@@ -190,6 +191,8 @@ first skeleton.
 ## 9. Documentation
 
 - [`docs/SDD.md`](docs/SDD.md) — software design document (agent decision, orchestration, contract).
+- [`data/golden/`](data/golden/README.md) — golden set v1 (30 cases), format and rules.
+- [`docs/REFERENCES.md`](docs/REFERENCES.md) — local reference implementation and course material.
 - [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md)
   — text version of the requirements PDF.
 - [`status.md`](status.md) — living status.

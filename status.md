@@ -30,6 +30,8 @@ Agent mission:
 - `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md` — text version of requirements PDF.
 - `docs/SDD.md` — Software Design Document v0.2 (draft).
 - `README.md` — what we solve + requirements alignment.
+- `data/golden/` — golden set v1 (30 cases) and its format.
+- `docs/REFERENCES.md` — local class repo and course library (not vendored).
 - `Guia-de-Intervencion-para-Situaciones-de-Emergencia-Crisis.pdf` — candidate corpus document (276 pp.;
   source/licensing to be decided before it is used for RAG).
 
@@ -41,7 +43,7 @@ Agent mission:
 | Agent & tools | 🟡 Designed (3 tools), not implemented |
 | Orchestration | 🟡 Designed (`decide ⇄ act`, `interrupt`, resume), not implemented |
 | Knowledge (RAG + citations) | ✅ Aligned; versioning gap |
-| Evaluation | 🟡 Planned (golden 30+, metrics, configs) |
+| Evaluation | 🟡 Golden v1 (30 cases); harness pending |
 | Core LLM / Reliability / Production / Engineering | ❌ Not started |
 
 Optional fits: long-term memory w/ consolidation, CI.
@@ -61,7 +63,7 @@ Optional fits: long-term memory w/ consolidation, CI.
 
 ## Next steps
 
-1. Write the first 10 golden cases.
+1. Build the eval harness for the 30 golden cases (`data/golden/bsaa_v1.jsonl`).
 2. Define the corpus and its versioning model (the core unsolved problem).
 3. Draft Pydantic tool contracts, the LLM client skeleton, and the CLI skeleton
    (`bsaa run|resume|approve`).
