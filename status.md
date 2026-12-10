@@ -1,10 +1,14 @@
 # BSAA — Project Status
 
-> Living status doc for follow-up. Last updated: **2026-11-26**.
+> Living status doc for follow-up. Last updated: **2026-12-09**.
 
 ## Current phase
 
-**Idea validation → SDD writing → planning.** No implementation yet.
+**Design review (SDD v0.2) → Phase 0 implementation.** No code yet.
+
+Agent design settled: **config A** (one LangGraph agent, 3 tools, approval-gated writes) is the MVP;
+version verifier (A′) and supervisor team (B) are documented upgrades with golden-gated adoption
+criteria. See `docs/SDD.md` §4.3 and `README.md` §2/§4.
 
 ## What we are solving
 
@@ -28,9 +32,12 @@ Agent mission:
 
 | Area | Status |
 |---|---|
-| Problem & design | ✅ Strong |
+| Problem & design | ✅ Strong; agent design documented (SDD §4.3) |
+| Agent & tools | 🟡 Designed (3 tools), not implemented |
+| Orchestration | 🟡 Designed (`decide ⇄ act`, `interrupt`, resume), not implemented |
 | Knowledge (RAG + citations) | ✅ Aligned; versioning gap |
-| Core LLM / Orchestration / Eval / Reliability / Production / Engineering | ❌ Not started |
+| Evaluation | 🟡 Planned (golden 30+, metrics, configs) |
+| Core LLM / Reliability / Production / Engineering | ❌ Not started |
 
 Optional fits: long-term memory w/ consolidation, CI.
 

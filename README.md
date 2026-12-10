@@ -1,76 +1,177 @@
 # BSAA — Basic School Assistant AI
 
-Final project of the **Bootcamp AI Engineer con Python — 2ª Edición** (lineamientos: Agentes de IA en Producción).
+Final project of the **Bootcamp AI Engineer con Python — 2ª Edición** (lineamientos: Agentes de IA en
+Producción).
 
-> **Fun fact:** "BSAA" echoes the **BSAA** (Bioterrorism Security Assessment Alliance) from the *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School Assistant AI**.
+> **Fun fact:** "BSAA" echoes the **BSAA** (Bioterrorism Security Assessment Alliance) from the
+> *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School
+> Assistant AI**.
 
-## What we are solving
+**Status:** pre-implementation. Design (SDD v0.2) is being reviewed; no code yet.
+**Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
-Basic-school teachers working in Mexico's public education system must apply protocols from
-extensive internal operational manuals ("manuales operativos") that are updated randomly several
-times per year. No teacher or school director knows the exact latest version, which produces many
-unhandled situations in the classroom.
+## 1. Problem and user
 
-**Agent mission:** an AI agent that helps a basic-school teacher:
-1. Respond correctly from internal operational protocols/documents, with citations, handling
-   version drift (the manual changes n times per year).
-2. Record warning incidents (harm to a child, illegal situations, teacher misconduct) through a
-   structured flow with human approval and escalation.
-3. Keep a daily/periodic logbook (**bitácora**) for long-term situations and evidence, including
-   longitudinal tracking of evolving situations (e.g., a conflict between two children that grows
-   over the school year).
-4. Reduce repetitive administrative work such as handwritten-notebook attendance handling.
+**User:** basic-school teachers in Mexico's public education system. The primary user is a teacher
+(the project owner's wife); her teacher contacts are pilot users and golden-case testers.
 
-The primary stakeholder/user is the project owner's wife — the teacher (primary stakeholder/user). She has **many contacts who are also basic-school teachers**, which can serve as pilot users, feedback sources, and golden-case contributors.
+**Problem:** teachers must apply protocols from extensive internal operational manuals ("manuales
+operativos") that are updated randomly several times per year, and nobody knows which version is in
+force. A new version propagates through a slow, 1-to-1 chain:
 
-## The impact — how protocol updates propagate today
-
-The current flow of a new protocol version is highly bureaucratic and effectively a **1-to-1 notice**:
-
-1. **SEP** (Secretaría de Educación Pública) emits a new version.
+1. **SEP** emits the new version.
 2. The **Secretario de Educación** informs mid-level management.
 3. Management informs **school directors**.
-4. Directors inform **every teacher** at the school.
+4. Directors inform **every teacher**.
 
-An update can take ~**3 weeks** just to make schools aware. Teachers then have to read it — and **no one
-ensures they actually absorbed the change**. In general, **no one knows if a teacher is aware of all
-their protocols**.
+An update can take ~**3 weeks** just to reach schools, and **no one verifies that the teacher read
+it**. Teachers therefore answer from an outdated mental model, and classroom situations go unhandled.
 
-This is exactly why the agent matters: teachers answer from an outdated mental model of the manual, and
-unhandled situations pile up.
+**What the agent does (MVP):**
 
-## How this matches the project requirements
+1. Answers protocol questions from the internal manuals, **with citation and document version**
+   (RAG), handling version drift.
+2. Records warning incidents (harm to a child, illegal situations, teacher misconduct) through a
+   structured flow with **human approval and escalation**.
+3. Keeps a **bitácora** (logbook) for long-term evidence and longitudinal tracking of evolving
+   situations.
+4. *(Deferred from MVP)* attendance from handwritten notebooks.
+
+## 2. Why an agent — and why not "just a RAG"
+
+The proposal was reviewed in class 12 (2026-11-27); the main comment was that it read as *"solo un
+RAG"* and that the agent design had to be justified. This section is the answer; the full reasoning
+is in [`docs/SDD.md` §4.3](docs/SDD.md#43-agent-design-decision--one-agent-not-a-bare-tool-call-not-a-team).
+
+| Autonomy level | What it is | BSAA |
+|---|---|---|
+| 1. Single call | one prompt, one answer | — |
+| 2. Fixed pipeline | retrieve → answer, no decisions | covers the protocol-question path alone |
+| 3. Router | one classifier pass to pick a source | post-MVP (source router is an optional feature) |
+| 4. Bounded tool loop | model picks the tool and when to stop, under a budget | **MVP** |
+| 5. Agent (graph) | level 4 wrapped in durable state, checkpointing, pause/resume | **MVP** (graph is a mandatory requirement) |
+
+- **Not just a tool call.** The deliverable requires a LangGraph graph with checkpointing, a
+  demonstrable resume, and human approval before every write. A bare tool call cannot pause for
+  hours, cannot resume from the last completed step, and cannot record who approved what. Writes here
+  are irreversible and sensitive (incidents involving minors).
+- **One agent, not a team.** A team buys independent work, least privilege and a clean-context
+  reviewer. BSAA has one user and one task at a time, and the tool layer already enforces scope;
+  splitting protocols (read) from cases (write) changes *data scope*, not *privilege architecture*.
+  A supervisor costs ~+1 call per turn and ~3× tokens.
+
+## 3. MVP architecture
+
+```
+Teacher (web / API client)
+        │
+        ▼
+FastAPI  ── authenticated session ──> user_id injected server-side
+        │
+        ▼
+LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thread_id per teacher)
+                       │        │
+                       │        ├─ consultar_protocolo   read-only · shared corpus · citation + version
+                       │        └─ registrar_incidente   write · per teacher · idempotent
+                       │            registrar_bitacora   write · per teacher · idempotent
+                       │                 └─ interrupt() → human approval → execute → audit log
+                       ▼
+        Versioned corpus: manuales operativos (source, section, version/date)
+```
+
+**Tools (Pydantic contracts, ≥3 with ≥1 idempotent write):**
+
+| Tool | Access | Scope | Notes |
+|---|---|---|---|
+| `consultar_protocolo` | read-only | shared | answer + citation + document version |
+| `registrar_incidente` | write | per teacher | approval-gated, idempotent `(user_id, idempotency_key)` |
+| `registrar_bitacora` | write | per teacher | approval-gated, idempotent |
+
+`user_id` always comes from the authenticated session, never from LLM arguments. `thread_id` isolates
+checkpoints; it is **not** an authorization boundary — the tool layer is.
+
+## 4. Design configurations
+
+| Config | What it is | Status |
+|---|---|---|
+| **0** | RAG only: one-shot retrieve → answer, no graph | baseline only; rejected as a deliverable (fails *Orquestación*) |
+| **A** | Graph, one agent, three tools | **MVP** |
+| **A′** | A + verification step (document vigencia + answer grounding) | real-world upgrade, first candidate |
+| **B** | Supervisor + read-only specialist + write specialist | real-world upgrade, documented not built |
+
+This is a real product delivered in stages. A′ and B are documented upgrade paths with explicit
+adoption criteria, not features silently dropped:
+
+- **A′** enters when golden accuracy on version-drift cases falls below target. It adds one call per
+  protocol answer, is checkpointed **before** the answer or write, and may only re-retrieve or refuse.
+- **B** enters only if a golden *quality* metric improves with separated contexts. Cost or latency
+  improvement never justifies it — the lineamientos do not count them as quality metrics.
+- Either can be pulled into the MVP before 2027-01-29 if the golden says so.
+
+**Metrics per configuration:** quality = accuracy (LLM-as-judge), citation correctness, tool-hit;
+operations = p50/p95 latency, USD per conversation at list price, tokens.
+
+## 5. How this matches the project requirements
 
 Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md)
 
-| Bootcamp requirement | Alignment with this idea | Current status |
+| Requirement | How BSAA covers it | Status |
 |---|---|---|
-| Problem & design (10 pts) | Clear user (teacher) + problem (outdated manuals → unhandled situations); why agent vs fixed flow (dynamic docs) is the core justification | ✅ Strong |
-| Core LLM (retries/backup, versioning, Pydantic, cost/token/latency logs) | Required building block | ❌ Not started |
-| Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | RAG consult, incident write, bitácora write, attendance tool candidates | ❌ Design pending |
-| Knowledge (RAG + citations; strategy chosen with golden number) | Core of the idea; citation + version-aware retrieval needed | ⚠️ Aligned, versioning gap |
-| Orchestration (LangGraph + checkpointing; human approval before write) | Incident/bitácora writes need approval | ❌ Not started |
-| Evaluation (golden 30+, metrics, configs, failure analysis) | Not yet planned | ❌ Not started |
-| Reliability (≥20 tests offline, fake provider, injection tests, cost/latency) | Not yet planned | ❌ Not started |
-| Production (/health, deploy, approval, guardrails, cost/latency) | Not yet planned | ❌ Not started |
-| Engineering & documentation (modular, README reproducible) | Not yet started | ❌ Not started |
+| Problem & design (10) | Clear user + problem; agent justified against tool call and team (§2) | ✅ |
+| Core LLM (retries/fallback, prompt versioning, Pydantic, cost/latency logs) | Shared foundation, reused | ❌ Not started |
+| Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 3 tools (§3), budget + stop reason in the graph | 🟡 Designed |
+| Knowledge (RAG + citations, strategy chosen with a golden number) | Versioned corpus; vector vs hybrid+rerank decided by golden | 🟡 Aligned, versioning gap |
+| Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
+| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden format + metrics + configs defined; 30+ cases pending | 🟡 Planned |
+| Reliability (≥20 offline tests, fake provider, injection tests, p50/p95 ≥90 samples) | Planned for Phase 3 | ❌ Not started |
+| Production (`/health`, Dockerfile, protected public URL, approval) | Planned for Phase 4 | ❌ Not started |
+| Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
 
-Optional features identified as strong fits: long-term memory with consolidation (bitácora),
-CI on GitHub Actions.
+Optional features chosen for distinction: long-term memory with consolidation (bitácora), CI on
+GitHub Actions, and — only if a golden metric proves it — the A′ verifier or the B team.
 
-## Gemini Review
+## 6. Since the last review (class 12, 2026-11-27)
 
-- **Strong domain–requirements fit:** Solves a real problem (SEP protocol version drift and unhandled classroom situations) for a well-defined user (basic-school teachers), with a natural justification for an agent over a fixed flow (dynamic retrieval across versioned manuals, longitudinal *bitácora* lookup, and approval-gated incident/logbook writes).
-- **Bootcamp alignment:** Maps cleanly to RAG with citations, LangGraph + HITL checkpointing, idempotent write tools, and the optional **long-term memory with consolidation** distinction feature via the *bitácora*.
-- **Key focus areas for v1:** Keep scope bounded (defer attendance/OCR), design explicit document versioning (`is_active` / effective date metadata), enforce synthetic/anonymized data for minor/PII safety in a public repo, and pin Python `>=3.12,<3.14` for smooth dependency and Docker builds.
+| Teacher's point | Where it is answered |
+|---|---|
+| *"Esto solo es un RAG"* → show the agent design | §2 autonomy levels + §3 graph |
+| *"Valorar si un agente es suficiente o solamente una tool call"* | §2, first bullet |
+| *"No necesariamente tiene que ser multiagente; si un agente te sirve, basta"* | §2, second bullet + §4 config A |
+| *"Que esté justificado en una tabla: costos, latencia, precisión"* | §4 configs and metrics plan |
+| *"Puedes tener algún otro proceso independiente"* | §4, A′ (verifier) with its adoption criterion |
 
-## Documentation
+The agent design is now documented in [`docs/SDD.md` §4.3](docs/SDD.md#43-agent-design-decision--one-agent-not-a-bare-tool-call-not-a-team).
+The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 
-- [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md) — text version of the requirements PDF.
-- [`docs/SDD.md`](docs/SDD.md) — Software Design Document (in progress).
+## 7. Status and next steps
 
-## Current status
+**Phase:** design review → implementation (Phase 0/1).
 
-**Phase: idea validation → SDD writing.**
+1. Write the first 10 golden cases (30+ for the eval set; ≥10 needing a tool, ≥5 out of scope).
+2. Draft the Pydantic tool contracts and the LLM client skeleton.
+3. Deploy a `/health` skeleton early, so account/Docker/platform problems surface while classes are
+   still running.
+4. Decide the document versioning strategy (the core unsolved problem).
 
-No implementation yet. Next steps: finalize SDD, write initial golden cases, start MVP skeleton.
+**Open questions:** versioning strategy, refusal/escalation boundaries, incident severity taxonomy,
+handwriting OCR feasibility.
+
+**Reviewer note:** installation instructions are intentionally absent until Phase 0 — there is no code
+to run yet. A `.env.example` and a reproducible 10-minute setup will ship with the first skeleton.
+
+## 8. External review notes (v0)
+
+- **Domain–requirements fit:** real problem (version drift and unhandled situations) with a clear
+  user, and a natural justification for an agent over a fixed flow.
+- **Alignment:** covers RAG with citations, LangGraph + HITL, idempotent writes, and long-term memory
+  as a distinction option.
+- **v1 focus:** keep scope bounded (defer attendance/OCR), design explicit versioning
+  (`is_active`/effective date), use synthetic/anonymized data for minors/PII in a public repo, and
+  pin Python `>=3.12,<3.14`.
+
+## 9. Documentation
+
+- [`docs/SDD.md`](docs/SDD.md) — software design document (agent decision, orchestration, contract).
+- [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md)
+  — text version of the requirements PDF.
+- [`status.md`](status.md) — living status.
