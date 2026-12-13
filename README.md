@@ -7,7 +7,7 @@ Producción).
 > *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School
 > Assistant AI**.
 
-**Status:** pre-implementation. Design (SDD v0.2) is being reviewed; no product code yet (uv
+**Status:** pre-implementation. Design (SDD v0.3) is being reviewed; no product code yet (uv
 scaffold only).
 **Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
@@ -35,7 +35,7 @@ it**. Teachers therefore answer from an outdated mental model, and classroom sit
 2. Records warning incidents (harm to a child, illegal situations, teacher misconduct) through a
    structured flow with **human approval and escalation**.
 3. Keeps a **bitácora** (logbook) for long-term evidence and longitudinal tracking of evolving
-   situations.
+   situations, and fetches its entries for a date window (read-only, no summary).
 4. *(Deferred from MVP)* attendance from handwritten notebooks.
 
 ## 2. Why an agent — and why not "just a RAG"
@@ -69,7 +69,7 @@ adapters over the same graph, so they cannot drift apart.
 ```
 Development (primary)                  Production (delivery)
   bsaa CLI                               FastAPI  /health · protected URL
-      │                                      │  authenticated session → user_id (server-side)
+      │                                      │  authenticated session → user_id 
       └──────────────────┬───────────────────┘
                          ▼
        Agent core (interface-agnostic): run_turn · resume · approve
@@ -77,9 +77,11 @@ Development (primary)                  Production (delivery)
 LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thread_id per teacher)
                        │        │
                        │        ├─ consultar_protocolo   read-only · shared corpus · citation + version
-                       │        └─ registrar_incidente   write · per teacher · idempotent
-                       │            registrar_bitacora   write · per teacher · idempotent
-                       │                 └─ interrupt() → human approval → execute → audit log
+                       │        ├─ get_bitacora          read-only · per teacher · fetch entries by date
+                       │        ├─ registrar_incidente   write · per teacher · idempotent
+                       │        └─ registrar_bitacora    write · per teacher · idempotent
+                       │
+                       │  both writes: interrupt() → human approval → execute → audit log
                        ▼
         Versioned corpus: manuales operativos (source, section, version/date)
 ```
@@ -92,24 +94,65 @@ LangGraph   start → decide ⇄ act → end          (SQLite checkpointer, thre
   (deployment is mandatory for certification). Same core, same checkpointer: a run started in the CLI
   can be approved from the API and vice versa.
 
-**Tools (Pydantic contracts, ≥3 with ≥1 idempotent write):**
+**Tools (Pydantic contracts, 4 tools, ≥1 idempotent write):**
 
 | Tool | Access | Scope | Notes |
 |---|---|---|---|
 | `consultar_protocolo` | read-only | shared | answer + citation + document version |
+| `get_bitacora` | read-only | per teacher | fetch entries in a date window; no summary, no model call |
 | `registrar_incidente` | write | per teacher | approval-gated, idempotent `(user_id, idempotency_key)` |
 | `registrar_bitacora` | write | per teacher | approval-gated, idempotent |
 
-`user_id` comes from the interface, never from LLM arguments: the API maps the token to a teacher, the
-CLI takes it from local config (`BSAA_USER_ID`). `thread_id` isolates checkpoints; it is **not** an
-authorization boundary — the tool layer is.
+Read tools return data and skip `interrupt()`; only writes are approval-gated. The two writes are
+independent: a bitácora entry does not require an incident, and a case may have either, both or
+neither. `user_id` comes from the interface, never from LLM arguments: the API maps the token to a
+teacher, the CLI takes it from local config (`BSAA_USER_ID`). `thread_id` isolates checkpoints; it is
+**not** an authorization boundary — the tool layer is.
+
+### 3.1 Why fetching the bitácora saves a teacher time
+
+The log is written **every school day** — about **15 minutes** of writing — and stays valid for the
+**six annual periods** of basic education. Reading it back is the expensive part: a teacher or director
+hunting for antecedents ("pelea", "Juan Pérez", "citamos a la mamá") spends **~2 hours** reading, and
+at school level that happens **about twice every two weeks** — ~38 lookups per ciclo across 18 groups
+(6 grades × 3).
+
+`get_bitacora` fetches the entries of a **date window**: `desde` required, `hasta` defaults to now.
+Read-only, no aggregation, no model call, zero tokens. A summary and a search layer are post-MVP; this
+is the base they will consume.
+
+| Lookup | Window | Today (measured) | With `get_bitacora`* |
+|---|---|---|---|
+| 6th grader, ciclo 1 → 6 | ~1,140 entries | ~2 h | ~2 h — no saving, the window is the whole file |
+| An event in the current ciclo | ~190 entries | ~2 h | ~20 min |
+| The week of the event | ~5 entries | ~2 h | under a minute |
+
+\* **The 2 h is the user's measurement; only the scaling is assumed.** The tool fetches, but the
+entries still have to be read, so cost is taken as proportional to entries read:
+`2 h × entries in the window / 1,140`, with ~1,140 = 6 ciclos × ~190 school days. At ~38 lookups per
+ciclo, the school-wide total goes from **~76 h** to **~13 h** with ciclo-sized windows, or **~20 min**
+with week-sized windows. Fetching notebooks and printing are excluded, so the savings are understated.
+
+**What this does not fix.** There is no summary yet: the response is the raw entries, ordered by date,
+so interpretation is still manual. Keyword search ("pelea", a name) is post-MVP: the fetch only
+narrows when the window is known, and entries are free text with no student or topic field, so nothing
+is searched by term. The ~2 h lookup stays ~2 h for the unknown-window case until summary/search ship.
+
+**Writing is not reduced by this agent.** The physical log remains the record, so the 15 min/day stay.
+The digital entry is an **index to that log, not the record**, and the index is filled through
+`registrar_bitacora` from whichever interface calls the API (a separate frontend lives outside this
+repo). A writing-time saving only exists if the school accepts a printed log, and that is a
+system-level question, not a claim of this agent.
+
+**What it must never do:** the tool returns entries; the agent does not add facts or fabricate a
+summary on top.
 
 ## 4. Design configurations
 
 | Config | What it is | Status |
 |---|---|---|
 | **0** | RAG only: one-shot retrieve → answer, no graph | baseline only; rejected as a deliverable (fails *Orquestación*) |
-| **A** | Graph, one agent, three tools, CLI + production API | **MVP — this project's scope and the certification deliverable** |
+| **A** | Graph, one agent, four tools, CLI + production API | **MVP — this project's scope and the certification deliverable** |
 | **A′** | A + verification step (document vigencia + answer grounding) | real-world upgrade, first candidate |
 | **B** | Supervisor + read-only specialist + write specialist | real-world upgrade, documented not built |
 
@@ -133,7 +176,7 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 |---|---|---|
 | Problem & design (10) | Clear user + problem; agent justified against tool call and team (§2) | ✅ |
 | Core LLM (retries/fallback, prompt versioning, Pydantic, cost/latency logs) | Shared foundation, reused | ❌ Not started |
-| Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 3 tools (§3), budget + stop reason in the graph | 🟡 Designed |
+| Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 4 tools (§3): 2 read, 2 writes; budget + stop reason in the graph | 🟡 Designed |
 | Knowledge (RAG + citations, strategy chosen with a golden number) | Versioned corpus; vector vs hybrid+rerank decided by golden | 🟡 Aligned, versioning gap |
 | Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
 | Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 12 tool, 5 out-of-scope); metrics and configs defined; harness pending | 🟡 In progress |
@@ -166,13 +209,16 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 1. Golden v1 is written in `data/golden/` (30 cases). Next: build the eval harness and the offline
    table regeneration.
 2. Decide the document versioning strategy (the core unsolved problem) — it gates the corpus shape.
-3. Draft the Pydantic tool contracts, the LLM client skeleton, and the **CLI skeleton**
-   (`bsaa run|resume|approve`).
+3. Draft the Pydantic tool contracts (including `get_bitacora` over a bitácora store), the LLM
+   client skeleton, and the **CLI skeleton** (`bsaa run|resume|approve`).
 4. Deploy a `/health` skeleton early, so account/Docker/platform problems surface while classes are
-   still running.
+   still running. It also answers whether the platform gives a persistent disk for the SQLite
+   checkpointer and the bitácora store (SDD §4.7).
 
 **Open questions:** versioning strategy, refusal/escalation boundaries, incident severity taxonomy,
-handwriting OCR feasibility.
+handwriting OCR feasibility, how much handwritten history gets digitized (the bitácora fetch only
+sees entries registered through the agent), and persistent-disk support in the deploy platform, which
+the SQLite checkpointer and the store both need.
 
 **Reviewer note:** installation instructions are intentionally absent until Phase 0 — there is no
 application code to run yet. A `.env.example` and a reproducible 10-minute setup will ship with the

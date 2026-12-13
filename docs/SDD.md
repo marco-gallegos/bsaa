@@ -2,8 +2,8 @@
 
 - **Project:** BSAA (Basic School Assistant AI)
 - **Document type:** Software Design Document (draft)
-- **Version:** v0.2
-- **Date:** 2026-11-26 · **Last updated:** 2026-12-10
+- **Version:** v0.3
+- **Date:** 2026-11-26 · **Last updated:** 2026-12-13
 - **Source requirements:** `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`
 - **Status:** Draft — actively being written alongside validation
 
@@ -51,17 +51,23 @@ many contacts who are also basic-school teachers, useful as pilot users / evalua
 
 ### 4.2 Agent + tools
 
-MVP tool surface: three tools with Pydantic contracts (lineamientos: ≥3 tools, ≥1 idempotent write).
+MVP tool surface: four tools with Pydantic contracts (lineamientos: ≥3 tools, ≥1 idempotent write):
+two reads, two writes.
 
 | Tool | Access | Scope | Effect |
 |---|---|---|---|
 | `consultar_protocolo` | read-only | shared corpus, every teacher | none; returns the answer with source citation and document version |
+| `get_bitacora` | read-only | per teacher | none; fetches the entries in a date window (§4.5.1) |
 | `registrar_incidente` | write | per teacher | creates an incident record; approval-gated; idempotent |
 | `registrar_bitacora` | write | per teacher | appends a logbook entry; approval-gated; idempotent |
 
 - `user_id` comes from the interface, never from LLM arguments: the API maps the token to a teacher;
   the CLI takes it from local config (`BSAA_USER_ID`).
-- Idempotency key: `(user_id, idempotency_key)`.
+- Idempotency key: `(user_id, idempotency_key)`. It applies to the two writes only.
+- Read tools never call `interrupt()`; approval is a write-path rule, not a general one.
+- The two writes are independent tools: `registrar_bitacora` does not require an incident, and a case
+  may have either, both or neither.
+- Both writes persist in the store of §4.7, never only in the checkpointer.
 - `registrar_asistencia` (attendance) stays out of the MVP.
 
 ### 4.3 Agent design decision — one agent, not a bare tool call, not a team
@@ -114,7 +120,7 @@ pause/resume.
 | Config | What it is | Metrics | Status |
 |---|---|---|---|
 | **0** | RAG only: one-shot retrieve → answer, no graph | exactitud, citation correctness | baseline for the retrieval slice only; rejected as a deliverable (fails *Orquestación*) |
-| **A** | Graph, one agent, the three tools in §4.2, CLI + HTTP API | exactitud, citation correctness, tool-hit, p50/p95, USD per conversation | **MVP — this project's scope and the certification deliverable** |
+| **A** | Graph, one agent, the four tools in §4.2, CLI + HTTP API | exactitud, citation correctness, tool-hit, p50/p95, USD per conversation | **MVP — this project's scope and the certification deliverable** |
 | **A′** | A + a verification step that checks document vigencia and answer grounding | exactitud on the version-drift slice, added cost per answer | post-MVP upgrade (first candidate) |
 | **B** | Supervisor + read-only specialist + write specialist | exactitud (quality only; cost reported as data, never as justification) | post-MVP upgrade, documented not built |
 
@@ -144,6 +150,8 @@ upgrade paths with explicit adoption criteria:
 - Human approval before each write tool via `interrupt()`; resume with `None` input and the same
   `thread_id`; approval audit log (who, when, status).
 - Checkpoint the decision **before** the action, and perform no side effect before `interrupt()`.
+- Checkpointer: **SQLite** (`SqliteSaver`), fixed — not an open choice. It lives in its own file,
+  separate from the bitácora store (§4.7), so checkpoint cleanup never touches records.
 - Max steps, stop reason, and timeouts per run.
 
 #### 4.4.1 Interfaces — CLI first, API last
@@ -163,10 +171,79 @@ surfaces behave identically and cannot drift.
   vice versa; the approval is recorded against the same `thread_id` and audit log.
 
 ### 4.5 Memory
-- Bitácora → long-term memory with consolidation (optional feature).
+
+- The bitácora **is** the long-term memory: entries accumulate across the six annual periods of basic
+  education and are the evidence base for longitudinal tracking. Consolidation remains the optional
+  feature; the MVP exposes one read-only fetch over that memory.
+
+#### 4.5.1 `get_bitacora` — date-window fetch
+
+```text
+get_bitacora(desde: date, hasta: date | None = None)
+```
+
+- `desde` is required; `hasta=None` means "up to now", exclusive of the future, so a run just after
+  midnight still covers the previous day.
+- Scope: entries registered by the calling teacher. `user_id` comes from the interface, never from LLM
+  arguments — same rule as the write tools.
+- The tool **only fetches**: the effective window and the entries ordered by date (date, type, text,
+  state, id). No aggregation, no prose, no retrieval, no model call. A summary and a search layer are
+  post-MVP and will consume this fetch.
+- The agent may present the entries but must not add facts or fabricate a summary. An empty window is
+  returned as empty, and the response states the applied window so it is never read as exhaustive.
+- Read-only: no `interrupt()`, no idempotency key, no side effects.
+
+#### 4.5.2 What it saves, and what it does not
+
+The time-saving table and its arithmetic live in
+[`README.md` §3.1](../README.md#31-why-fetching-the-bitácora-saves-a-teacher-time); this section
+records the design reasons. Deterministic fetching keeps the read path testable offline, free of
+tokens, free of hallucination and reproducible. A date window is the cheapest filter a teacher can
+always state, and raw entries are what a later summary or search consumes; inventing a summary now
+would add a model failure mode to a read path.
+
+The fetch does **not** summarize (the entries are raw, interpretation is manual), does **not** solve
+keyword search, does not group by student (entries are free text with no structured student or topic
+field), and does **not** reduce the ~15 min/day of handwriting: the physical log remains the record, so
+the digital entry is an index. Cost is anchored on the user's measured ~2 h per lookup and scaled by
+entries read, so proportionality is the only assumption (README §3.1). These are deliberate MVP
+boundaries; the post-MVP summary and search build on this fetch without changing its contract.
+
+#### 4.5.3 Record status
+
+The handwritten log remains the record. The digital entry is an index to it; when the two disagree, the
+physical log prevails. The corpus and the fetch are retrieval aids, and nothing in this design claims
+official standing for a printed summary.
 
 ### 4.6 Incident flow
 - Severity handling (warning/emergency/crisis); structured incident; approval; escalation routing.
+
+### 4.7 Bitácora store — engine TODO (SQLite expected)
+
+`registrar_bitacora` and `registrar_incidente` write durable records, and that store is **not** the
+LangGraph checkpointer. Checkpoints are thread-scoped state the graph replays and cleans up; a record
+must never live only there, and the approval audit is append-only.
+
+Requirements any engine must meet:
+
+- durable, and independent of the checkpoint lifecycle;
+- a unique constraint on `(user_id, idempotency_key)` — idempotency is enforced by the store, not by
+  the tool;
+- an append-only approval audit (who, when, status);
+- concurrent writes from the CLI and the API;
+- backup/export across the six ciclos, with an exit to a printed report;
+- at-rest protection, because entries describe minors. This is a documented risk; schema does not fix
+  it.
+
+**TODO — blocks the deployment, not the schema:** confirm that the deployment platform provides a
+persistent disk. The checkpointer is SQLite and is fixed (§4.4), so a restart must find the checkpoint
+file; without a persistent disk, a resumed run loses its state and the resume requirement fails before
+the store choice matters. With one, both files share the volume and stay separate
+(`*-checkpoints.db`, `*-bitacora.db`). SQLite remains the default for local development and tests: it
+matches the checkpointer and keeps the offline suite trivial.
+
+The store is an **index to the physical log, not the record** (see §4.5.3). A missing row means "not
+digitized", never "did not happen", and the schema must not imply otherwise.
 
 ## 5. Requirements mapping
 
@@ -177,8 +254,8 @@ engineering/documentation.
 ## 6. Architecture (target)
 
 CLI (dev) / FastAPI (prod) → interface-agnostic core → LangGraph graph → RAG (retrieval+answer) +
-tools (writes w/ approval) → SQLite checkpoints, versioned corpus, bitácora store. Deployed via API +
-Dockerfile + `/health`, protected usage.
+tools (reads free, writes w/ approval) → SQLite checkpoints, versioned corpus, bitácora store (engine
+TODO, §4.7) with its date-window fetch. Deployed via API + Dockerfile + `/health`, protected usage.
 
 ## 7. Development path (follow-up plan)
 
@@ -187,7 +264,8 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
 1. **Phase 0 — Foundation:** repo setup, docs/ requirements capture, SDD, LLM client skeleton,
    CLI skeleton (`bsaa run|resume|approve`).
 2. **Phase 1 — Knowledge:** versioned corpus + RAG + citations.
-3. **Phase 2 — Agent:** tools + LangGraph orchestration + approval.
+3. **Phase 2 — Agent:** tools + LangGraph orchestration + approval. `get_bitacora` lands first
+   because it needs the bitácora store but not the approval path.
 4. **Phase 3 — Evaluation & reliability:** golden cases, tests, metrics, failure analysis.
 5. **Phase 4 — Production & docs:** FastAPI wrapper (final slice of A), Docker, `/health`, deploy,
    README, cost/latency.
@@ -198,6 +276,20 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
 - Refusal/escalation policy boundaries.
 - Incident severity taxonomy.
 - Handwriting OCR feasibility for attendance.
+- **Digital bitácora coverage.** The fetch only sees entries registered through the agent; a
+  paper-only log yields an empty or partial result. Mitigation: the response states the applied window
+  and never claims exhaustiveness; bulk digitization of past cycles is out of scope.
+- **Free-text entries.** No student or topic field, so no per-child retrieval in the MVP. Mitigation:
+  it is a documented post-MVP step (search) built on this fetch, not a silent gap.
+- **Index vs record.** A digital entry can drift from the handwritten original. Mitigation: the
+  physical log prevails and the fetch is never presented as evidence.
+- **Expectation gap on savings.** The MVP does not shorten handwriting or keyword search; only a
+  known-window lookup shortens. Mitigation: README §3.1 states both limits up front and treats a
+  writing-time saving as a school-level decision, not an agent claim.
+- **Persistent disk on the deploy platform.** The SQLite checkpointer and the bitácora store both need
+  a file that survives restarts; without it, a resumed run loses state and the deployment slice is
+  blocked. Mitigation: §4.7 fixes the store requirements, the `/health` skeleton lands early, and the
+  engine question stays open only until the deployment slice is exercised.
 
 ## 9. Change log
 
@@ -207,3 +299,12 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
 - 2026-12-10: v0.2 consistency pass — unified retrieval wording (vector vs hybrid + rerank),
   clarified that level 4 is the loop and level 5 is the harness around it. Added §4.4.1 (CLI first,
   API last); config A now labeled as this project's scope and the certification deliverable.
+- 2026-12-12: v0.3 — added `get_bitacora` (read-only date-window fetch; the summary is deferred to
+  post-MVP) to the tool surface (§4.2, §4.5.1), documented its limits and the index-vs-record rule
+  (§4.5.2–§4.5.3); the time-saving justification lives in README §3.1 and is anchored on the measured
+  ~2 h lookup and ~15 min/day writing, scaled by entries read; new risks in §8.
+- 2026-12-13: fixed the architecture tree — `registrar_bitacora` is an independent tool, not a child
+  of `registrar_incidente`, and approval applies to both writes; noted the independence in §4.2. Added
+  §4.7: store requirements for the writes and the engine TODO pending the deployment platform's
+  persistent disk; both writes are explicitly excluded from the checkpointer. Checkpointer fixed as
+  SQLite in §4.4, one file separate from the store.
