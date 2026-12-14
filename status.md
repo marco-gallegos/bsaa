@@ -48,7 +48,7 @@ window; keyword search and any writing saving are post-MVP / school-level decisi
 | Agent & tools | 🟡 Designed (4 tools), not implemented |
 | Orchestration | 🟡 Designed (`decide ⇄ act`, `interrupt`, resume), not implemented |
 | Knowledge (RAG + citations) | ✅ Aligned; versioning gap |
-| Evaluation | 🟡 Golden v1 (30 cases); harness pending |
+| Evaluation | 🟡 Golden v1 (30 cases: 24 RAG, 1 write, 5 out-of-scope); harness pending |
 | Core LLM / Reliability / Production / Engineering | ❌ Not started |
 
 Optional fits: long-term memory w/ consolidation, CI.

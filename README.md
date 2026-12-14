@@ -179,7 +179,7 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 | Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 4 tools (§3): 2 read, 2 writes; budget + stop reason in the graph | 🟡 Designed |
 | Knowledge (RAG + citations, strategy chosen with a golden number) | Versioned corpus; vector vs hybrid+rerank decided by golden | 🟡 Aligned, versioning gap |
 | Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
-| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 12 tool, 5 out-of-scope); metrics and configs defined; harness pending | 🟡 In progress |
+| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 24 RAG via `consultar_protocolo`, 1 write, 5 out-of-scope); metrics and configs defined; harness pending | 🟡 In progress |
 | Reliability (≥20 offline tests, fake provider, injection tests, p50/p95 ≥90 samples) | Planned for Phase 3 | ❌ Not started |
 | Production (`/health`, Dockerfile, protected public URL, approval) | Final slice of A: FastAPI wrapper over the same core | ❌ Not started |
 | Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
