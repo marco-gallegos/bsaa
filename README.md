@@ -7,8 +7,8 @@ Producción).
 > *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School
 > Assistant AI**.
 
-**Status:** pre-implementation. Design (SDD v0.4) is being reviewed; no product code yet (uv
-scaffold only).
+**Status:** Phase 0 skeleton — interfaces and service layer in place with a **mock agent**; the
+LangGraph agent, tools, corpus and evaluations are next. Design: SDD v0.4.
 **Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
 ## 1. Problem and user
@@ -204,14 +204,30 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 
 ## 7. Status and next steps
 
-**Phase:** design review → implementation (Phase 0/1).
+**Phase:** Phase 0 skeleton (mock agent, CLI + API) → Phase 1 (knowledge/corpus).
+
+The skeleton is runnable now:
+
+```bash
+uv sync
+cp .env.example .env        # ajusta BSAA_API_TOKEN si expones el API
+uv run main.py run "¿Qué hago ante una insolación?"
+uv run main.py list-pending
+uv run main.py api --reload # API en http://127.0.0.1:8000/docs
+```
+
+CLI (`bsaa` / `main.py`): `run`, `resume`, `approve`, `list-pending`, `api`.
+API (FastAPI): `GET /health` (público), `POST /turns`, `GET /pending`,
+`POST /threads/{id}/resume`, `POST /threads/{id}/approval` (protegidos con Bearer token).
+The current `AgentService` implementation is `MockAgentService` (in-memory, no LLM); the real graph
+will replace it behind the same interface.
 
 1. Golden v1 is written in `data/golden/` (30 cases). Next: build the eval harness and the offline
    table regeneration.
 2. Decide the document versioning strategy (the core unsolved problem) — it gates the corpus shape.
-3. Draft the Pydantic tool contracts (including `get_bitacora` over a bitácora store), the LLM
-   client skeleton, and the **CLI skeleton** (`bsaa run|resume|approve`).
-4. Deploy a `/health` skeleton early, so account/Docker/platform problems surface while classes are
+3. Draft the Pydantic tool contracts (including `get_bitacora` over a bitácora store) and the LLM
+   client, replacing `MockAgentService` with the LangGraph agent.
+4. Deploy the `/health` skeleton early, so account/Docker/platform problems surface while classes are
    still running. It also answers whether the platform gives a persistent disk for the SQLite
    checkpointer and the bitácora store (SDD §4.7).
 
@@ -220,9 +236,8 @@ handwriting OCR feasibility, how much handwritten history gets digitized (the bi
 sees entries registered through the agent), and persistent-disk support in the deploy platform, which
 the SQLite checkpointer and the store both need.
 
-**Reviewer note:** installation instructions are intentionally absent until Phase 0 — there is no
-application code to run yet. A `.env.example` and a reproducible 10-minute setup will ship with the
-first skeleton.
+**Reviewer note:** the mock skeleton ships with `.env.example` and offline tests (`uv run pytest`).
+Setup will stay reproducible as the real agent replaces the mock.
 
 ## 8. External review notes (v0)
 

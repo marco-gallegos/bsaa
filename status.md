@@ -4,7 +4,9 @@
 
 ## Current phase
 
-**Design review (SDD v0.4) → Phase 0 implementation.** No product code yet (uv scaffold only).
+**Phase 0 skeleton (SDD v0.4).** Mock agent, interface-agnostic service layer, CLI (`bsaa` /
+`main.py`) and FastAPI skeleton (`/health`, `/turns`, `/pending`, resume, approval) are implemented;
+no real LLM/LangGraph yet.
 
 Interfaces: the `bsaa` CLI is the development and review surface; FastAPI + `/health` + protected
 public URL is the final slice of **A** (this project's scope and the certification deliverable).
@@ -74,6 +76,9 @@ handwritten log, not the record.
   source, and golden-case testers.
 
 ## Next steps
+
+- [x] Phase 0 skeleton: dependencies with `uv`, `main.py` + CLI (`run|resume|approve|list-pending|api`),
+  FastAPI `/health` and protected endpoints, mock `AgentService`, offline tests.
 
 0. Follow the guide repo conventions (SDD §9 / `docs/REFERENCES.md`) for any new module, prompt,
    prompt version, tool contract, eval script, golden entry and test.
