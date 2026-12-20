@@ -31,6 +31,9 @@ class TurnResponse(BaseModel):
     answer: str
     stop_reason: str | None = None
     pending_action: PendingAction | None = None
+    # Trazabilidad del turno: run_id y pasos del agente (vacíos para el mock).
+    run_id: str | None = None
+    trace: list[dict] | None = None
 
 
 class ApprovalRequest(BaseModel):

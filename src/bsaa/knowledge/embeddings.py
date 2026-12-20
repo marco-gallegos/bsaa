@@ -148,7 +148,7 @@ class GeminiEmbedder:
         api_key = settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
         if not api_key:
             raise EmbeddingError(
-                "Falta BSAA_GEMINI_API_KEY (o GEMINI_API_KEY) para embeddings de Gemini; "
+                "Falta GEMINI_API_KEY para embeddings de Gemini; "
                 "también puedes usar --embedder fake para probar sin red."
             )
         self._client = genai.Client(api_key=api_key)

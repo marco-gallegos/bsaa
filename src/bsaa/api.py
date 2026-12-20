@@ -9,9 +9,9 @@ from bsaa.config import Settings, get_settings
 from bsaa.contracts import ApprovalRequest, HealthResponse, PendingAction, TurnRequest, TurnResponse
 from bsaa.service import (
     AgentService,
-    MockAgentService,
     NoPendingApprovalError,
     ThreadNotFoundError,
+    create_service,
 )
 
 
@@ -50,7 +50,7 @@ def create_app(
     service: AgentService | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    service = service or MockAgentService()
+    service = service or create_service(settings)
 
     app = FastAPI(title="BSAA API", version="0.1.0")
     app.state.settings = settings

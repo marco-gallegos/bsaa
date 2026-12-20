@@ -23,3 +23,6 @@ wheels/
 
 # RAG: caché de embeddings (el índice .chroma/ sí se versiona para el MVP)
 .cache/
+
+# Trazas del agente: se generan en ejecución, no se versionan
+logs/*.jsonl

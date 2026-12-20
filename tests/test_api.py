@@ -7,7 +7,7 @@ from bsaa.config import Settings
 
 
 def make_client(api_token: str = "secret-token") -> TestClient:
-    settings = Settings(user_id="docente-prueba", api_token=api_token)
+    settings = Settings(user_id="docente-prueba", api_token=api_token, agent_mode="mock")
     return TestClient(create_app(settings=settings))
 
 

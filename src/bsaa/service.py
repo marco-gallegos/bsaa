@@ -13,6 +13,19 @@ from uuid import uuid4
 from bsaa.contracts import PendingAction, TurnResponse
 
 
+def create_service(settings, *, on_event=None):
+    """Construye el `AgentService` según `AGENT_MODE` (`mock` o `agent`)."""
+    if settings.agent_mode == "mock":
+        return MockAgentService()
+    if settings.agent_mode in ("agent", "langgraph"):
+        from bsaa.agents.service import LangGraphAgentService
+
+        return LangGraphAgentService(settings, on_event=on_event)
+    raise ValueError(
+        f"AGENT_MODE desconocido: {settings.agent_mode!r}. Usa 'mock' o 'agent'."
+    )
+
+
 class ThreadNotFoundError(LookupError):
     """El hilo no existe o pertenece a otro usuario."""
 
