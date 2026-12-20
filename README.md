@@ -7,7 +7,7 @@ Producción).
 > *Resident Evil* games — a nod to the survival/assistant theme. Here it stands for **Basic School
 > Assistant AI**.
 
-**Status:** pre-implementation. Design (SDD v0.3) is being reviewed; no product code yet (uv
+**Status:** pre-implementation. Design (SDD v0.4) is being reviewed; no product code yet (uv
 scaffold only).
 **Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
@@ -242,3 +242,13 @@ first skeleton.
 - [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md)
   — text version of the requirements PDF.
 - [`status.md`](status.md) — living status.
+
+**Reference implementation rule.** BSAA uses the bootcamp class repository
+(`/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen`) as a **hard guide** for project
+structure and engineering conventions — module layout, versioned prompts, Pydantic contracts, tool
+policy, LangGraph orchestration, evals/scripts, golden format, tests and CI — while keeping its own
+domain, corpus, tools, prompts and golden cases. It is a strong default, not a rigid mandate:
+deviate when justified and record why. The rule is in
+[`docs/SDD.md` §9](docs/SDD.md#9-reference-implementation-rule--use-the-guide-repo-as-a-hard-guide);
+the path mapping is in [`docs/REFERENCES.md`](docs/REFERENCES.md). The guide repo is a local
+reference, not vendored and never copied domain-wise.

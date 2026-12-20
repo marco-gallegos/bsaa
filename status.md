@@ -1,10 +1,10 @@
 # BSAA — Project Status
 
-> Living status doc for follow-up. Last updated: **2026-12-13**.
+> Living status doc for follow-up. Last updated: **2026-12-19**.
 
 ## Current phase
 
-**Design review (SDD v0.3) → Phase 0 implementation.** No product code yet (uv scaffold only).
+**Design review (SDD v0.4) → Phase 0 implementation.** No product code yet (uv scaffold only).
 
 Interfaces: the `bsaa` CLI is the development and review surface; FastAPI + `/health` + protected
 public URL is the final slice of **A** (this project's scope and the certification deliverable).
@@ -33,7 +33,8 @@ window; keyword search and any writing saving are post-MVP / school-level decisi
 ## Docs in repo
 
 - `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md` — text version of requirements PDF.
-- `docs/SDD.md` — Software Design Document v0.3 (draft).
+- `docs/SDD.md` — Software Design Document v0.4 (draft); §9 is the reference implementation rule
+  (use the guide repo as a hard guide for structure/conventions, never its domain).
 - `README.md` — what we solve + requirements alignment.
 - `data/golden/` — golden set v1 (30 cases) and its format.
 - `docs/REFERENCES.md` — local class repo and course library (not vendored).
@@ -73,6 +74,9 @@ handwritten log, not the record.
   source, and golden-case testers.
 
 ## Next steps
+
+0. Follow the guide repo conventions (SDD §9 / `docs/REFERENCES.md`) for any new module, prompt,
+   prompt version, tool contract, eval script, golden entry and test.
 
 1. Build the eval harness for the 30 golden cases (`data/golden/bsaa_v1.jsonl`).
 2. Define the corpus and its versioning model (the core unsolved problem).

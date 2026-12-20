@@ -10,6 +10,20 @@ cloning the project.
 | `/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen` | Class repository (ticket-support domain) | Reference implementation |
 | `/mnt/hdd/curso_ai_engineer` | Course library: transcripts, summaries, glossary | Class material and teacher feedback |
 
+## Rule — use the guide repo as a hard guide
+
+Per [`SDD.md` §9](SDD.md#9-reference-implementation-rule--use-the-guide-repo-as-a-hard-guide),
+when implementing any BSAA component, first find its equivalent in
+`/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen` and follow its directory layout,
+module boundaries, naming, and tooling conventions (prompts as versioned YAML outside code,
+Pydantic contracts, tool policy runner, LangGraph checkpointing, golden JSONL format, compare/eval
+scripts, offline tests, CI). This is a strong default, not a rigid mandate: if a guide pattern does
+not fit BSAA or a clearly better approach exists, deviate and record the reason in the SDD.
+
+**Rule boundary:** borrow structure and conventions only. Never copy the guide repo's ticket
+domain, corpus, tools, golden cases, prompts, sample data or secrets into BSAA. The lineamientos
+and SDD take precedence; documented deviations belong in the SDD change log.
+
 ## Reference implementation — `/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen`
 
 | Area | Path | What to take |

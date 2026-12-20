@@ -2,8 +2,8 @@
 
 - **Project:** BSAA (Basic School Assistant AI)
 - **Document type:** Software Design Document (draft)
-- **Version:** v0.3
-- **Date:** 2026-11-26 · **Last updated:** 2026-12-13
+- **Version:** v0.4
+- **Date:** 2026-11-26 · **Last updated:** 2026-12-19
 - **Source requirements:** `docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`
 - **Status:** Draft — actively being written alongside validation
 
@@ -291,7 +291,45 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
   blocked. Mitigation: §4.7 fixes the store requirements, the `/health` skeleton lands early, and the
   engine question stays open only until the deployment slice is exercised.
 
-## 9. Change log
+## 9. Reference implementation rule — use the guide repo as a hard guide
+
+**Rule.** BSAA uses the bootcamp class repository
+`/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen` (the "guide repo") as its **hard
+guide** for structure and engineering conventions: directory layout, module boundaries, prompt
+packaging and versioning, contracts, tools, evals, scripts, data/golden, tests, configuration,
+logging and CI. When starting or adding a component, first locate its equivalent in the guide repo
+and follow its organization and interfaces closely. "Hard guide" means it is the strong default,
+not a rigid mandate: when a guide pattern does not fit BSAA, or a simpler/cleaner approach is
+clearly better, deviate and note the reason briefly in the SDD or change log.
+
+The guide repo is a local developer reference, not a dependency: it is **not vendored** and must
+not be required to build, test or run BSAA. See [`REFERENCES.md`](REFERENCES.md) for the path mapping.
+
+| Area | Guide repo reference | How BSAA follows it |
+|---|---|---|
+| Layout | top-level packages (`core/`, `prompting/`, `context/`, `contracts/`, `tools/`, `agents/`, `knowledge/`, `memory/`, `evals/`, `scripts/`, `tests/`, `data/`, `logs/`, `var/`, `reports/`) | same general module boundaries and naming, adapted where the `bsaa` package requires it; the `bsaa` CLI remains the entry point |
+| Core LLM | `core/` (`config`, `errors`, `providers`, `llm_client`, `logger`, `pricing`, `usage`) | retry/fallback provider abstraction, `logs/llm_calls.jsonl` per-call JSONL, tokens/cost/latency |
+| Prompts | `prompting/promptkit.py`, `prompts/<task>/v<N>.yaml` | prompts outside code, YAML versioned per task, version recorded in logs |
+| Contracts & tools | `contracts/`, `tools/`, `agents/tools.py` | Pydantic argument/output models, tool specs, allowlist/policy validation, idempotent writes |
+| Orchestration | `agents/` (`budget`, `trace`, `grafo_react`, `checkpoint`, `equipo`) | LangGraph state, `SqliteSaver`, `thread_id`, budget + stop reason, `interrupt()` approval (config A) |
+| Knowledge | `knowledge/` (`ingest`, `chunking`, `embeddings`, `store`, `retrieval`, `rerank`, `rewrite`, `rag`) | versioned corpus ingestion, retrieval comparison, cited answers |
+| Memory / store | `memory/`, `var/` | bitácora store separate from checkpoints; local state under `var/` |
+| Evaluation | `evals/`, `scripts/eval_*.py`, `scripts/compare_*.py`, `scripts/report.py` | golden loader, LLM-as-judge, trajectory checks, config comparison tables |
+| Golden data | `data/golden/*.jsonl` | one JSON object per line, stable IDs, Spanish fields (`id`, `pregunta`, `respuesta`, `fuentes_esperadas` + BSAA's `herramienta_esperada`) |
+| Tests & tooling | `tests/`, `.env.example`, `pyproject.toml` ruff/pytest config, `.github/workflows/` | offline fake-provider tests, `uv run pytest`, `uv run ruff check .`, CI quality gate |
+
+**Boundary — borrow structure and conventions, never copy domain.** The guide repo is a ticket-support operator agent.
+Per the lineamientos, BSAA must be its own project: do **not** copy its ticket domain, corpus,
+tools, golden cases, prompts, sample data or secrets. BSAA supplies its own protocols/corpus,
+tools (`consultar_protocolo`, `get_bitacora`, `registrar_incidente`, `registrar_bitacora`), golden
+cases and Spanish prompts for basic-school teachers.
+
+**Precedence and deviations.** The lineamientos and this SDD take precedence over the guide repo.
+If a guide pattern does not fit BSAA (for example, config B's agent team is not built; BSAA is
+config A), use judgment, deviate when justified, and record the reason in this SDD and its change
+log rather than silently diverging. The guide is a strong default, not a rigid mandate.
+
+## 10. Change log
 
 - 2026-11-26: SDD draft created from validated idea; requirements text copied into repo.
 - 2026-12-09: Added §4.3 (agent design decision: tool call vs single agent vs team, configurations
@@ -308,3 +346,7 @@ Aligned to bootcamp timeline (last session: 2026-12-18; delivery deadline: 2027-
   §4.7: store requirements for the writes and the engine TODO pending the deployment platform's
   persistent disk; both writes are explicitly excluded from the checkpointer. Checkpointer fixed as
   SQLite in §4.4, one file separate from the store.
+- 2026-12-19: v0.4 — added §9, reference implementation rule: use the guide repo
+  (`/home/gallem/cf/Bootcamp_AI_Engineer_Codigofacilito_2nd_Gen`) as a hard guide (strong default,
+  not rigid) for structure, conventions and tooling while keeping BSAA's own domain, corpus, tools,
+  prompts and golden cases; cross-linked from README, REFERENCES.md and status.md.
