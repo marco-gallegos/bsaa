@@ -20,3 +20,6 @@ wheels/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+# RAG: caché de embeddings (el índice .chroma/ sí se versiona para el MVP)
+.cache/

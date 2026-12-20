@@ -8,7 +8,9 @@ Producción).
 > Assistant AI**.
 
 **Status:** Phase 0 skeleton — interfaces and service layer in place with a **mock agent**; the
-LangGraph agent, tools, corpus and evaluations are next. Design: SDD v0.4.
+LangGraph agent, tools and evaluations are next. The knowledge layer ingests the guide PDF into a
+**ChromaDB-only** vector index, following the reference repo's `knowledge/` module layout. Design:
+SDD v0.4.
 **Dates:** last class 2026-12-18 · delivery deadline 2027-01-29.
 
 ## 1. Problem and user
@@ -177,9 +179,9 @@ Source of truth: [`docs/Lineamientos_Proyecto_Final_AI_Engineer_2aEd.md`](docs/L
 | Problem & design (10) | Clear user + problem; agent justified against tool call and team (§2) | ✅ |
 | Core LLM (retries/fallback, prompt versioning, Pydantic, cost/latency logs) | Shared foundation, reused | ❌ Not started |
 | Agent & tools (≥3 tools, ≥1 idempotent write, max steps/stop reason) | 4 tools (§3): 2 read, 2 writes; budget + stop reason in the graph | 🟡 Designed |
-| Knowledge (RAG + citations, strategy chosen with a golden number) | Versioned corpus; vector vs hybrid+rerank decided by golden | 🟡 Aligned, versioning gap |
+| Knowledge (RAG + citations, strategy chosen with a golden number) | Guide PDF ingested directly into ChromaDB with section metadata (`guia-escolar/v1.md#<seccion>`); version policy and retrieval comparison pending | 🟡 Chroma index ready, version policy open |
 | Orchestration (LangGraph + checkpointing, approval before writes) | `decide ⇄ act`, `interrupt()`, resume, approval log | 🟡 Designed |
-| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 24 RAG via `consultar_protocolo`, 1 write, 5 out-of-scope); metrics and configs defined; harness pending | 🟡 In progress |
+| Evaluation (golden 30+, metrics, ≥2 configs, failure analysis) | Golden v1 written (30 cases: 24 RAG via `consultar_protocolo`, 1 write, 5 out-of-scope); Chroma retrieval eval script ready; full agent metrics/configs pending | 🟡 In progress |
 | Reliability (≥20 offline tests, fake provider, injection tests, p50/p95 ≥90 samples) | Planned for Phase 3 | ❌ Not started |
 | Production (`/health`, Dockerfile, protected public URL, approval) | Final slice of A: FastAPI wrapper over the same core | ❌ Not started |
 | Engineering & docs (README reproducible, decisions with reasons) | This README + SDD | 🟡 In progress |
@@ -204,7 +206,7 @@ The MVP is **A**; anything more agentic is an upgrade gated by a golden number.
 
 ## 7. Status and next steps
 
-**Phase:** Phase 0 skeleton (mock agent, CLI + API) → Phase 1 (knowledge/corpus).
+**Phase:** Phase 0 skeleton (mock agent, CLI + API) → Phase 1 (knowledge/corpus begun).
 
 The skeleton is runnable now:
 
@@ -215,6 +217,43 @@ uv run main.py run "¿Qué hago ante una insolación?"
 uv run main.py list-pending
 uv run main.py api --reload # API en http://127.0.0.1:8000/docs
 ```
+
+### Knowledge layer (ChromaDB)
+
+The guide PDF is ingested into a persistent **ChromaDB** collection
+(`protocolos_escolares`, path `.chroma/`) following the reference repo's structure
+(`ingest.py`, `chunking.py`, `embeddings.py`, `store.py`):
+
+```bash
+uv run scripts/ingest_docs.py --rebuild                  # PDF → ChromaDB (Gemini embeddings)
+uv run scripts/ingest_docs.py --embedder fake --rebuild  # offline smoke test, no API key
+uv run scripts/eval_retrieval.py                         # ChromaDB vector search: hit@1 84%, hit@3 96%, hit@5 100%, MRR@5 0.901
+```
+
+- Extraction uses PyMuPDF blocks/fonts/coordinates (not plain `pdftotext`) to drop running
+  headers/footers and repeated boilerplate sidebars while keeping specific notes, list items and
+  page ranges. The PDF is split into 187 sections with heading-slug IDs; metadata keeps `seccion`,
+  `titulo`, `capitulo`, pages, `citation` (`guia-escolar/v1.md#<seccion>`) and a content hash.
+- Section IDs that differ from the automatic slug are pinned in `SECTION_ID_ALIASES` inside
+  `src/bsaa/knowledge/ingest.py`. Chroma is the **only** ingestion output: there is no generated
+  Markdown/JSONL corpus.
+- `EmbeddingCache` (`.cache/embeddings.sqlite`) avoids paying again for unchanged chunks. Set
+  `BSAA_GEMINI_API_KEY` in `.env` for Gemini embeddings; offline tests use `FakeEmbedder`.
+- The generated `.chroma/` index is **committed for the MVP** so deployment does not re-ingest the
+  PDF. It was built with `gemini-embedding-2`; the deployed service still needs
+  `BSAA_GEMINI_API_KEY` to embed each question. Rebuild it only when the corpus changes with
+  `uv run scripts/ingest_docs.py --rebuild`.
+- `.cache/` is ignored by git; licensing of the source manual is still undecided, so do not publish
+  generated text until that is settled.
+
+1. ChromaDB vector baseline on the 25 RAG golden cases: **hit@1 84%, hit@3 96%, hit@5 100%,
+   MRR@5 0.901**. Next: compare vector vs hybrid + rerank on the golden.
+2. Decide the document versioning strategy (the core unsolved problem) — it gates the corpus shape.
+3. Draft the Pydantic tool contracts (including `get_bitacora` over a bitácora store) and the LLM
+   client, replacing `MockAgentService` with the LangGraph agent.
+4. Deploy the `/health` skeleton early, so account/Docker/platform problems surface while classes are
+   still running. It also answers whether the platform gives a persistent disk for the SQLite
+   checkpointer and the bitácora store (SDD §4.7).
 
 CLI (`bsaa` / `main.py`): `run`, `resume`, `approve`, `list-pending`, `api`.
 API (FastAPI): `GET /health` (público), `POST /turns`, `GET /pending`,

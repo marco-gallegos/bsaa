@@ -4,9 +4,19 @@
 
 ## Current phase
 
-**Phase 0 skeleton (SDD v0.4).** Mock agent, interface-agnostic service layer, CLI (`bsaa` /
-`main.py`) and FastAPI skeleton (`/health`, `/turns`, `/pending`, resume, approval) are implemented;
-no real LLM/LangGraph yet.
+**Phase 0 skeleton (SDD v0.4) + Phase 1 knowledge baseline.** Mock agent, interface-agnostic
+service layer, CLI (`bsaa` / `main.py`) and FastAPI skeleton (`/health`, `/turns`, `/pending`,
+resume, approval) are implemented; no real LLM/LangGraph yet.
+
+Knowledge layer started: `scripts/ingest_docs.py` turns the guide PDF into **ChromaDB only**
+(`.chroma/`, collection `protocolos_escolares`), following the reference repo modules
+`ingest.py` / `chunking.py` / `embeddings.py` / `store.py`. The PDF yields 187 sections with
+heading-slug IDs (`guia-escolar/v1.md#<seccion>`), parsed with PyMuPDF layout extraction, chunked
+with 400-token sections retained in metadata, and embedded with Gemini (`BSAA_GEMINI_API_KEY`) or
+a deterministic `fake` embedder for offline tests. `scripts/eval_retrieval.py` queries ChromaDB
+against the golden: **hit@1 84%, hit@3 96%, hit@5 100%, MRR@5 0.901** on the 25 RAG cases. The
+`.chroma/` index is committed for the MVP, so deployment only needs the Gemini key for query
+embeddings. `.cache/` stays out of git since licensing is undecided.
 
 Interfaces: the `bsaa` CLI is the development and review surface; FastAPI + `/health` + protected
 public URL is the final slice of **A** (this project's scope and the certification deliverable).
@@ -42,6 +52,9 @@ window; keyword search and any writing saving are post-MVP / school-level decisi
 - `docs/REFERENCES.md` — local class repo and course library (not vendored).
 - `Guia-de-Intervencion-para-Situaciones-de-Emergencia-Crisis.pdf` — candidate corpus document (276 pp.;
   source/licensing to be decided before it is used for RAG).
+- `src/bsaa/knowledge/` (`ingest.py`, `chunking.py`, `embeddings.py`, `store.py`) +
+  `scripts/{ingest_docs,eval_retrieval}.py` — PDF ingestion directly to ChromaDB, embeddings,
+  section-aware chunking and vector retrieval evaluation. No other corpus artifacts are written.
 
 ## Requirements alignment (bootcamp mandatory)
 
@@ -50,8 +63,8 @@ window; keyword search and any writing saving are post-MVP / school-level decisi
 | Problem & design | ✅ Strong; agent design documented (SDD §4.3) |
 | Agent & tools | 🟡 Designed (4 tools), not implemented |
 | Orchestration | 🟡 Designed (`decide ⇄ act`, `interrupt`, resume), not implemented |
-| Knowledge (RAG + citations) | ✅ Aligned; versioning gap |
-| Evaluation | 🟡 Golden v1 (30 cases: 24 RAG, 1 write, 5 out-of-scope); harness pending |
+| Knowledge (RAG + citations) | 🟡 ChromaDB-only ingest + section metadata + vector store ready; version policy and retrieval comparison pending |
+| Evaluation | 🟡 Golden v1 (30 cases: 24 RAG, 1 write, 5 out-of-scope); Chroma retrieval eval script ready; full agent harness pending |
 | Core LLM / Reliability / Production / Engineering | ❌ Not started |
 
 Optional fits: long-term memory w/ consolidation, CI.
@@ -79,21 +92,27 @@ handwritten log, not the record.
 
 - [x] Phase 0 skeleton: dependencies with `uv`, `main.py` + CLI (`run|resume|approve|list-pending|api`),
   FastAPI `/health` and protected endpoints, mock `AgentService`, offline tests.
+- [x] Knowledge baseline: `ingest_docs.py` (PyMuPDF layout-aware sections → ChromaDB only),
+  reference-style `ingest`/`chunking`/`embeddings`/`store` modules, Gemini + fake embedders,
+  retrieval eval script (`pymupdf`, `chromadb`, `google-genai`).
 
 0. Follow the guide repo conventions (SDD §9 / `docs/REFERENCES.md`) for any new module, prompt,
    prompt version, tool contract, eval script, golden entry and test.
 
-1. Build the eval harness for the 30 golden cases (`data/golden/bsaa_v1.jsonl`).
-2. Define the corpus and its versioning model (the core unsolved problem).
-3. Draft Pydantic tool contracts (including `get_bitacora` over a bitácora store), the LLM client
-   skeleton, and the CLI skeleton (`bsaa run|resume|approve`).
-4. Deploy the `/health` skeleton early, so account/Docker/platform issues surface while classes are
+1. ChromaDB vector baseline established (hit@1 84%, hit@3 96%, hit@5 100%, MRR@5 0.901); next,
+   compare vector vs hybrid/rerank on the golden before wiring `consultar_protocolo`.
+2. Decide the corpus licensing and versioning model (the core unsolved problem): how updates are
+   ingested/activated while citations keep document version.
+3. Compare vector vs hybrid/rerank configurations on the golden before wiring `consultar_protocolo`.
+4. Draft Pydantic tool contracts (including `get_bitacora` over a bitácora store), the LLM client
+   skeleton, and replace `MockAgentService` with the LangGraph agent.
+5. Deploy the `/health` skeleton early, so account/Docker/platform issues surface while classes are
    still running. It also answers whether the platform offers a persistent disk, which the SQLite
    checkpointer and the bitácora store both need (SDD §4.7).
 
 ## Open questions
 
-- Doc versioning strategy (core problem).
+- Corpus licensing for the guide PDF and versioning/activation strategy (core problem).
 - Refusal / escalation policy.
 - Incident severity taxonomy.
 - Handwriting OCR for attendance.

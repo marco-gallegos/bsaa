@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     checkpoints_db: Path = Path("var/checkpoints.db")
     bitacora_db: Path = Path("var/bitacora.db")
 
+    gemini_api_key: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
